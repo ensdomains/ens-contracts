@@ -6,10 +6,13 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { artifacts } from 'hardhat'
 
@@ -25,6 +28,16 @@ const { values } = parseArgs({
     dryrun: { type: 'boolean' },
   },
 })
+
+// Stage on the destination filesystem so publication never exposes a partial file.
+function withStagedFile(dir: URL, publish: (staged: string) => void) {
+  const staging = mkdtempSync(join(fileURLToPath(dir), '.copy-'))
+  try {
+    publish(join(staging, 'data.json'))
+  } finally {
+    rmSync(staging, { recursive: true, force: true })
+  }
+}
 
 const rootDir = new URL('../', import.meta.url)
 const deploymentDir = new URL(`./deployments/${values.network}/`, rootDir)
@@ -66,15 +79,10 @@ for (const name of readdirSync(deploymentDir)) {
       }
     } else if (!values.dryrun) {
       mkdirSync(buildInfoDstDir, { recursive: true })
-      // Publish only complete copies, without replacing another writer's file.
-      const staging = mkdtempSync(new URL('.copy-', buildInfoDstDir))
-      try {
-        const staged = join(staging, 'build.json')
+      withStagedFile(buildInfoDstDir, (staged) => {
         copyFileSync(buildFile, staged)
         linkSync(staged, destination)
-      } finally {
-        rmSync(staging, { recursive: true, force: true })
-      }
+      })
     }
     deploy.buildInfoId = buildInfoId
     console.log(`Found Build Info: ${name} => ${buildInfoId}`)
@@ -84,5 +92,10 @@ for (const name of readdirSync(deploymentDir)) {
     throw new Error(`unknown indent: ${name}`)
   }
   if (values.dryrun) continue
-  writeFileSync(file, JSON.stringify(deploy, undefined, indent))
+  withStagedFile(deploymentDir, (staged) => {
+    writeFileSync(staged, JSON.stringify(deploy, undefined, indent), {
+      mode: statSync(file).mode,
+    })
+    renameSync(staged, file)
+  })
 }
