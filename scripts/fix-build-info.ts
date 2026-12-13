@@ -55,15 +55,15 @@ for (const name of readdirSync(deploymentDir)) {
     if (!existsSync(buildFile)) {
       throw new Error(`expected build info file: ${buildFile}`)
     }
-    if (!values.dryrun) {
-      mkdirSync(buildInfoDstDir, { recursive: true })
-      const destination = new URL(buildName, buildInfoDstDir)
-      // Contracts compiled together share one build info file.
-      if (!existsSync(destination)) {
-        copyFileSync(buildFile, destination, COPYFILE_EXCL)
-      } else if (!readFileSync(destination).equals(readFileSync(buildFile))) {
+    const destination = new URL(buildName, buildInfoDstDir)
+    // Contracts compiled together share one build info file.
+    if (existsSync(destination)) {
+      if (!readFileSync(destination).equals(readFileSync(buildFile))) {
         throw new Error(`Conflicting build info: ${destination}`)
       }
+    } else if (!values.dryrun) {
+      mkdirSync(buildInfoDstDir, { recursive: true })
+      copyFileSync(buildFile, destination, COPYFILE_EXCL)
     }
     deploy.buildInfoId = buildInfoId
     console.log(`Found Build Info: ${name} => ${buildInfoId}`)
