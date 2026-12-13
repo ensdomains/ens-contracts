@@ -125,12 +125,15 @@ const checkForMismatchingDeployments = async () => {
   for (const [chainName, chainDeployments] of localDeployments) {
     console.log(`\n${bold(chainName)}`)
     const wikiChainDeployments = wikiDeployments.get(chainName)
-    let chainErrors = []
     if (!wikiChainDeployments) {
-      chainErrors.push(red(`No existing wiki deployments for chain`))
+      isError = true
+      console.log(
+        bold(red(`✗ ${chainName} > No existing wiki deployments for chain`)),
+      )
       continue
     }
 
+    const chainErrors = []
     for (const [deploymentName, deploymentAddress] of chainDeployments) {
       const existingDeploymentAddress = wikiChainDeployments.get(deploymentName)
       if (!existingDeploymentAddress) {
