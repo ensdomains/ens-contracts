@@ -13,7 +13,7 @@ import { artifacts } from 'hardhat'
 // to deploy:
 // 1.) `bun run compile`
 // 2.) `bun hardhat deploy --network <network> ...`
-// 3.) `bun run script/fix-build-info.ts --network <network>`
+// 3.) `bun run scripts/fix-build-info.ts --network <network>`
 
 const { values } = parseArgs({
   options: {
@@ -37,7 +37,7 @@ for (const name of readdirSync(deploymentDir)) {
     solcInputHash?: string
     buildInfoId?: string
   }
-  if (!deploy.contractName) continue;
+  if (!deploy.contractName) continue
   if (deploy.solcInputHash) continue
   if (deploy.buildInfoId) continue
   if (values.unknown) {
@@ -57,11 +57,13 @@ for (const name of readdirSync(deploymentDir)) {
     }
     if (!values.dryrun) {
       mkdirSync(buildInfoDstDir, { recursive: true })
-      copyFileSync(
-        buildFile,
-        new URL(buildName, buildInfoDstDir),
-        COPYFILE_EXCL,
-      )
+      const destination = new URL(buildName, buildInfoDstDir)
+      // Contracts compiled together share one build info file.
+      if (!existsSync(destination)) {
+        copyFileSync(buildFile, destination, COPYFILE_EXCL)
+      } else if (!readFileSync(destination).equals(readFileSync(buildFile))) {
+        throw new Error(`Conflicting build info: ${destination}`)
+      }
     }
     deploy.buildInfoId = buildInfoId
     console.log(`Found Build Info: ${name} => ${buildInfoId}`)
