@@ -1,12 +1,15 @@
-import { COPYFILE_EXCL } from 'node:constants'
 import {
   copyFileSync,
   existsSync,
+  linkSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs'
+import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { artifacts } from 'hardhat'
 
@@ -63,7 +66,15 @@ for (const name of readdirSync(deploymentDir)) {
       }
     } else if (!values.dryrun) {
       mkdirSync(buildInfoDstDir, { recursive: true })
-      copyFileSync(buildFile, destination, COPYFILE_EXCL)
+      // Publish only complete copies, without replacing another writer's file.
+      const staging = mkdtempSync(new URL('.copy-', buildInfoDstDir))
+      try {
+        const staged = join(staging, 'build.json')
+        copyFileSync(buildFile, staged)
+        linkSync(staged, destination)
+      } finally {
+        rmSync(staging, { recursive: true, force: true })
+      }
     }
     deploy.buildInfoId = buildInfoId
     console.log(`Found Build Info: ${name} => ${buildInfoId}`)
