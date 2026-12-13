@@ -18,7 +18,16 @@ const taskArchiveScan: NewTaskActionFunction = async (_, hre) => {
 
     const block = BigInt(deployment.receipt.blockNumber).toString()
     const archiveName = `${name}_${networkName}_${block}`
-    if (fs.existsSync(`${archivedDeploymentPath}/${archiveName}.sol`)) continue
+    const archivePath = `${archivedDeploymentPath}/${archiveName}.sol`
+    if (fs.existsSync(archivePath)) {
+      // Older saves could leave an empty directory or truncated JSON.
+      const file = `${archivePath}/${archiveName}.json`
+      const archived = JSON.parse(fs.readFileSync(file, 'utf8'))
+      if (archived.contractName !== archiveName) {
+        throw new Error(`Unexpected archive name in ${file}`)
+      }
+      continue
+    }
 
     // A historical deployment may no longer match the current build.
     const contract = deployment.contractName ?? name
