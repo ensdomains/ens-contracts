@@ -46,12 +46,6 @@ const config = {
       chainId: 11155111,
       accounts: realAccounts,
     },
-    holesky: {
-      type: 'http',
-      url: `https://holesky.gateway.tenderly.co`,
-      chainId: 17000,
-      accounts: realAccounts,
-    },
     mainnet: {
       type: 'http',
       url: `https://mainnet.infura.io/v3/${process.env.INFURA_API_KEY}`,

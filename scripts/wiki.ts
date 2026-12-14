@@ -1,6 +1,6 @@
 import fs from 'fs'
 import path from 'path'
-import { holesky, mainnet, sepolia } from 'viem/chains'
+import { mainnet, sepolia } from 'viem/chains'
 
 const WIKI_DEPLOYMENTS_URL =
   'https://raw.githubusercontent.com/wiki/ensdomains/ens-contracts/ENS-Contract-Deployments.md'
@@ -8,7 +8,6 @@ const WIKI_DEPLOYMENTS_URL =
 const chains = [
   ['mainnet', mainnet],
   ['sepolia', sepolia],
-  ['holesky', holesky],
 ] as const
 
 // Wiki format:
