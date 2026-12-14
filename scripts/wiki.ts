@@ -1,15 +1,18 @@
 import fs from 'fs'
 import path from 'path'
-import { holesky, mainnet, sepolia } from 'viem/chains'
+import { mainnet, sepolia } from 'viem/chains'
 
 const WIKI_DEPLOYMENTS_URL =
   'https://raw.githubusercontent.com/wiki/ensdomains/ens-contracts/ENS-Contract-Deployments.md'
 
-const chains = [
+const CHAINS = [
   ['mainnet', mainnet],
   ['sepolia', sepolia],
-  ['holesky', holesky],
 ] as const
+
+const REPLACED_BY_V2 = new Set([
+  'UniversalResolver'
+]);
 
 // Wiki format:
 // # <chain-name>
@@ -17,15 +20,6 @@ const chains = [
 // |--------|----------|
 // | <contract-name> | [<contract-address>](<block-explorer>/address/<contract-address>) |
 // [...other contracts...]
-
-const deploymentNameToWikiName = (deploymentName: string) => {
-  const reverseResolverMatch = deploymentName.match(/^(.+)ReverseResolver$/)
-  if (reverseResolverMatch) {
-    if (reverseResolverMatch[1] === 'Default') return deploymentName
-    return `ChainReverseResolver:${reverseResolverMatch[1]}`
-  }
-  return deploymentName
-}
 
 const wikiNameToDeploymentName = (wikiName: string) => {
   const reverseResolverMatch = wikiName.match(/^ChainReverseResolver:(.+)$/)
@@ -40,7 +34,7 @@ const fetchWikiDeployments = async () => {
 
   // Parse the wiki content to extract deployments
   const chainDeployments = new Map<
-    (typeof chains)[number][0],
+    (typeof CHAINS)[number][0],
     Map<string, string>
   >()
 
@@ -49,7 +43,7 @@ const fetchWikiDeployments = async () => {
 
   for (const section of chainSections) {
     const lines = section.split('\n')
-    const chainName = lines[0].trim() as (typeof chains)[number][0]
+    const chainName = lines[0].trim() as (typeof CHAINS)[number][0]
     const deployments = new Map<string, string>()
 
     // Find table rows and extract contract name and address
@@ -77,11 +71,11 @@ const fetchWikiDeployments = async () => {
 
 const createLocalDeployments = () => {
   const chainDeployments = new Map<
-    (typeof chains)[number][0],
+    (typeof CHAINS)[number][0],
     Map<string, string>
   >()
   // Get deployment files for each chain
-  for (const [chainName, chain] of chains) {
+  for (const [chainName] of CHAINS) {
     const deploymentPath = path.join('./deployments', chainName)
 
     if (fs.existsSync(deploymentPath)) {
@@ -97,6 +91,9 @@ const createLocalDeployments = () => {
         )
 
         const contractName = deploymentFile.split('.json')[0]
+        if (REPLACED_BY_V2.has(contractName)) {
+          continue;
+        }
         const contractAddress = json.address
         deployments.set(contractName, contractAddress)
       }
@@ -125,7 +122,7 @@ const checkForMismatchingDeployments = async () => {
   for (const [chainName, chainDeployments] of localDeployments) {
     console.log(`\n${bold(chainName)}`)
     const wikiChainDeployments = wikiDeployments.get(chainName)
-    let chainErrors = []
+    const chainErrors = []
     if (!wikiChainDeployments) {
       chainErrors.push(red(`No existing wiki deployments for chain`))
       continue
@@ -170,7 +167,7 @@ const createNewWiki = () => {
   const localDeployments = createLocalDeployments()
 
   for (const [chainName, chainDeployments] of localDeployments) {
-    const chain = chains.find(([name]) => name === chainName)![1]
+    const chain = CHAINS.find(([name]) => name === chainName)![1]
     console.log(`# ${chainName}`)
 
     const markdownTable = Array.from(chainDeployments.entries()).reduce(
