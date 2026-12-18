@@ -16,9 +16,21 @@ export default deployScript(
       args: [],
     })
 
+    await deploy('RSASHA512Algorithm', {
+      account: deployer,
+      artifact: artifacts.RSASHA512Algorithm,
+      args: [],
+    })
+
     await deploy('P256SHA256Algorithm', {
       account: deployer,
       artifact: artifacts.P256SHA256Algorithm,
+      args: [],
+    })
+
+    await deploy('Ed25519Algorithm', {
+      account: deployer,
+      artifact: artifacts.Ed25519Algorithm,
       args: [],
     })
 
@@ -37,7 +49,9 @@ export default deployScript(
       'dnssec-algorithms',
       'RSASHA1Algorithm',
       'RSASHA256Algorithm',
+      'RSASHA512Algorithm',
       'P256SHA256Algorithm',
+      'Ed25519Algorithm',
       'DummyAlgorithm',
     ],
     dependencies: [],

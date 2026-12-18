@@ -15,7 +15,9 @@ export default deployScript(
       5: 'RSASHA1Algorithm',
       7: 'RSASHA1Algorithm',
       8: 'RSASHA256Algorithm',
+      10: 'RSASHA512Algorithm',
       13: 'P256SHA256Algorithm',
+      15: 'Ed25519Algorithm',
     }
     const digests: Record<number, string> = {
       1: 'SHA1Digest',
