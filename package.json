@@ -31,6 +31,8 @@
     "@ensdomains/dnsprovejs": "^0.5.1",
     "@ensdomains/hardhat-chai-matchers-viem": "^0.1.14",
     "@namestone/ezccip": "^0.1.1",
+    "@noble/hashes": "^1.7.1",
+    "@noble/post-quantum": "^0.8.0",
     "@nomicfoundation/hardhat-keystore": "^3.0.0",
     "@nomicfoundation/hardhat-network-helpers": "^3.0.0",
     "@nomicfoundation/hardhat-viem": "^3.0.0",

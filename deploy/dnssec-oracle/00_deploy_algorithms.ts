@@ -34,6 +34,12 @@ export default deployScript(
       args: [],
     })
 
+    await deploy('MLDSA44Algorithm', {
+      account: deployer,
+      artifact: artifacts.MLDSA44Algorithm,
+      args: [],
+    })
+
     if (network.tags?.test) {
       await deploy('DummyAlgorithm', {
         account: deployer,
@@ -52,6 +58,7 @@ export default deployScript(
       'RSASHA512Algorithm',
       'P256SHA256Algorithm',
       'Ed25519Algorithm',
+      'MLDSA44Algorithm',
       'DummyAlgorithm',
     ],
     dependencies: [],
