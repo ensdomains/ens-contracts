@@ -174,10 +174,22 @@ contract DNSRegistrar is ERC165, IDNSRegistrar {
             uint256 hash = uint256(
                 bytes32(bytes28(DNSClaimChecker.computeRecordHash(ss.data)))
             ) | ss.inception; // clear lower 4 bytes and replace with inception
-            if (RRUtils.serialNumberGte(lastInception, ss.inception)) {
+            // An empty slot is unset, not an inception of 0: with serial number
+            // arithmetic, 0 is newer than any inception past 2^31 (2038-01-19).
+            // A previous registrar's inception has no hash and is compared.
+            if (
+                lastHash != 0 &&
+                RRUtils.serialNumberGte(lastInception, ss.inception)
+            ) {
                 // inception is same or older
-                if (((lastHash ^ hash) >> 32) == 0) {
-                    continue; // record unchanged, skip update
+                if (
+                    lastInception == ss.inception ||
+                    ((lastHash ^ hash) >> 32) == 0
+                ) {
+                    // A zone may sign different sets with one inception (eg. a
+                    // key change inside a fixed signing slot), and the oracle
+                    // accepts all of them until they expire, so none is stale.
+                    continue; // same inception or record unchanged, skip update
                 }
                 revert StaleProof(
                     ss.name,

@@ -326,8 +326,63 @@ describe('DNSRegistrar', () => {
     await expect(tx2).not.toEmitEvent('InceptionUpdated') // no change
   })
 
-  it('rejects proofs with same inception with different records', async () => {
-    const { dnsRegistrar } = await loadFixture()
+  // A zone can sign two different sets with one inception: Verisign signs the
+  // DNSKEY set of .com in fixed slots, so a key added or removed inside a slot
+  // gives a second set with the slot's inception, and the oracle accepts both
+  // until the signature expires. A claim with either set must not block claims
+  // of other names that carry the other one.
+  it('accepts a shared ancestor set that changed within one inception', async () => {
+    const { dnsRegistrar, ensRegistry } = await loadFixture()
+    const attackerName = 'attacker.test'
+    const victimName = 'victim.test'
+
+    // set before the key change (fetched by the attacker, still valid)
+    const earlierSet = hexEncodeSignedSet(rootRRSet())
+    // set after the key change, same inception, other records
+    const laterSet = hexEncodeSignedSet(rootRRSet({ dummyKeySize: 2 }))
+    expect(laterSet.event.inception).toStrictEqual(earlierSet.event.inception)
+    expect(laterSet.event.recordHash).not.toStrictEqual(
+      earlierSet.event.recordHash,
+    )
+
+    await dnsRegistrar.write.proveAndClaim([
+      dnsEncodeName(attackerName),
+      [
+        earlierSet,
+        hexEncodeSignedSet(
+          claimRRSet({ name: attackerName, address: accounts[1].address }),
+        ),
+      ],
+    ])
+
+    // proof built from live DNS after the key change, for an unrelated name
+    await dnsRegistrar.write.proveAndClaim([
+      dnsEncodeName(victimName),
+      [
+        laterSet,
+        hexEncodeSignedSet(
+          claimRRSet({ name: victimName, address: accounts[0].address }),
+        ),
+      ],
+    ])
+    await expect(
+      ensRegistry.read.owner([namehash(victimName)]),
+    ).resolves.toEqualAddress(accounts[0].address)
+
+    // the attacker's set does not block the victim's set either way round
+    await dnsRegistrar.write.proveAndClaim([
+      dnsEncodeName(attackerName),
+      [
+        laterSet,
+        hexEncodeSignedSet(
+          claimRRSet({ name: attackerName, address: accounts[1].address }),
+        ),
+      ],
+    ])
+  })
+
+  it('accepts proofs with same inception with different records', async () => {
+    const { dnsRegistrar, ensRegistry } = await loadFixture()
     const name = 'foo.test'
 
     const proof1 = [
@@ -337,21 +392,14 @@ describe('DNSRegistrar', () => {
     await dnsRegistrar.write.proveAndClaim([dnsEncodeName(name), proof1])
 
     const proof2 = [
-      hexEncodeSignedSet(rootRRSet()),
+      hexEncodeSignedSet(rootRRSet({ dummyKeySize: 2 })),
       hexEncodeSignedSet(claimRRSet({ name, address: accounts[1].address })),
     ]
+    const tx = dnsRegistrar.write.proveAndClaim([dnsEncodeName(name), proof2])
+    await expect(tx).not.toEmitEvent('InceptionUpdated') // inception unchanged
     await expect(
-      dnsRegistrar.write.proveAndClaim([dnsEncodeName(name), proof2]),
-    )
-      .toBeRevertedWithCustomError('StaleProof')
-      .withArgs([
-        proof1[1].event.name,
-        proof1[1].event.typeCovered,
-        proof1[1].event.inception,
-        proof1[1].event.recordHash,
-        proof2[1].event.inception,
-        proof2[1].event.recordHash,
-      ])
+      ensRegistry.read.owner([namehash(name)]),
+    ).resolves.toEqualAddress(accounts[1].address)
   })
 
   it('rejects proofs with earlier inception with different records', async () => {
@@ -407,6 +455,63 @@ describe('DNSRegistrar', () => {
         proof[1].event.recordHash,
         oldProof2[1].event.inception,
         oldProof2[1].event.recordHash,
+      ])
+  })
+
+  // Inceptions are compared with serial number arithmetic over uint32, so once
+  // they pass 2^31 (2038-01-19) an empty slot (0) would look newer than them.
+  it('claims new names with inceptions past 2^31', async () => {
+    const { dnsRegistrar, ensRegistry } = await loadFixture()
+    const name = 'foo.test'
+    const inception = 2 ** 31 + 60
+    const expiration = inception + 3600
+    await connection.networkHelpers.time.increaseTo(inception + 60)
+
+    const proof = [
+      hexEncodeSignedSet(rootRRSet({ inception, expiration })),
+      hexEncodeSignedSet(
+        claimRRSet({
+          name,
+          address: accounts[0].address,
+          inception,
+          expiration,
+        }),
+      ),
+    ]
+    await dnsRegistrar.write.proveAndClaim([dnsEncodeName(name), proof])
+    await expect(
+      ensRegistry.read.owner([namehash(name)]),
+    ).resolves.toEqualAddress(accounts[0].address)
+    await expect(
+      dnsRegistrar.read.getInception([
+        dnsEncodeName(leafName(name)),
+        DNS_TYPES.TXT,
+      ]),
+    ).resolves.toStrictEqual([inception, proof[1].event.recordHash])
+
+    // stale proofs are still rejected past the boundary
+    const oldProof = [
+      proof[0],
+      hexEncodeSignedSet(
+        claimRRSet({
+          name,
+          address: accounts[1].address, // different
+          inception: inception - 1, // old
+          expiration,
+        }),
+      ),
+    ]
+    await expect(
+      dnsRegistrar.write.proveAndClaim([dnsEncodeName(name), oldProof]),
+    )
+      .toBeRevertedWithCustomError('StaleProof')
+      .withArgs([
+        proof[1].event.name,
+        proof[1].event.typeCovered,
+        inception,
+        proof[1].event.recordHash,
+        inception - 1,
+        oldProof[1].event.recordHash,
       ])
   })
 
