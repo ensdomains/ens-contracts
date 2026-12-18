@@ -4,6 +4,7 @@ Severity and scope follow the ENS bug bounty on Immunefi (https://immunefi.com/b
 this file and that page disagree, the Immunefi page wins.
 
 ## What this project does and where untrusted input enters
+
 ENS (Ethereum Name Service) maps human-readable names like `alice.eth` to addresses and other records. This
 repository holds the v1 core contracts deployed on Ethereum mainnet, plus reverse resolution contracts on several
 L2s. Names are NFTs: `.eth` second-level names are ERC-721 tokens in `BaseRegistrarImplementation`, and wrapped
@@ -11,6 +12,7 @@ names are ERC-1155 tokens in `NameWrapper`. Funds at risk are mainly registratio
 registrar controllers, and anything sent to an address that an ENS name resolves to.
 
 The contracts are immutable or governed by the ENS DAO. Untrusted input arrives as:
+
 - Calls from any account to any external function, including re-entrant calls via ERC-721/ERC-1155 receiver hooks,
   ETH refunds, and resolvers or registries supplied by users.
 - Arbitrary resolver contracts: anyone can point a name at any contract, and `UniversalResolver` will call it.
@@ -22,8 +24,10 @@ The contracts are immutable or governed by the ENS DAO. Untrusted input arrives 
   `UniversalSigValidator`), including ERC-1271 and ERC-6492 contract signatures.
 
 ## Components that matter most / least
+
 Most important (deployed on mainnet; see `deployments/mainnet/` and the deployments wiki page that Immunefi lists as
 the authoritative asset list):
+
 - `registry/ENSRegistry*.sol`: node ownership, operators, resolver and TTL. Anything that lets an account change a
   node it does not control.
 - `ethregistrar/`: `BaseRegistrarImplementation` (expiry, grace period, reclaim), `ETHRegistrarController`
@@ -45,6 +49,7 @@ the authoritative asset list):
   insofar as a bug is reachable from a deployed contract.
 
 Least important / out of scope:
+
 - `contracts/**/mocks/`, `contracts/test/`, `utils/Test*.sol`, `DummyOracle`, `DummyAlgorithm`, `DummyDigest`,
   `TestRegistrar`, `FIFSRegistrar`: test scaffolding.
 - `deploy/`, `scripts/`, `tasks/`, `deployments/`, `test/`, and configuration files. Immunefi excludes impacts on
@@ -56,6 +61,7 @@ affected contract is deployed, by name and network, using `deployments/<network>
 code by the impact it would have if deployed as written, and say clearly that it is undeployed.
 
 ## How to exercise it
+
 - Build: `bun run compile` (Hardhat 3, solc 0.8.26, and 0.8.17 for `NameWrapper`). Solc is cached in the image; no
   network is needed.
 - Tests: `bun run test` runs the whole vitest suite on Hardhat's in-process EDR network. Run one file with
@@ -70,6 +76,7 @@ code by the impact it would have if deployed as written, and say clearly that it
 - Foundry (`forge`, `anvil`, `cast`) is installed if that is easier for a proof of concept.
 
 ## How you rate severity
+
 Use the Immunefi Vulnerability Severity Classification System v2.3 for smart contracts, as the ENS program applies
 it. In ENS terms, a name is an NFT, and its owner, resolver, records and fuses are what that NFT represents.
 
@@ -93,6 +100,7 @@ it. In ENS terms, a name is an NFT, and its owner, resolver, records and fuses a
 - Every report needs a runnable proof of concept, as Immunefi requires.
 
 ## Trust assumptions and anything to leave alone
+
 - The ENS DAO and its executors are trusted. The DAO owns `Root` and the `.eth` registrar, can add or remove
   registrar controllers, and can upgrade `NameWrapper`. The Security Council and the `*SecurityController`
   contracts are trusted within their documented powers. Reports that require a malicious or compromised DAO,

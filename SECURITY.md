@@ -7,8 +7,8 @@
 Please report vulnerabilities through our bug bounty program on Immunefi:
 https://immunefi.com/bug-bounty/ens/
 
-
 Please include:
+
 - Affected contract(s), commit hash, and network
 - Description of the issue and its impact
 - Steps to reproduce or a proof of concept
