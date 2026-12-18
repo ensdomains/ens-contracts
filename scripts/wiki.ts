@@ -10,9 +10,7 @@ const CHAINS = [
   ['sepolia', sepolia],
 ] as const
 
-const REPLACED_BY_V2 = new Set([
-  'UniversalResolver'
-]);
+const REPLACED_BY_V2 = new Set(['UniversalResolver'])
 
 // Wiki format:
 // # <chain-name>
@@ -92,7 +90,7 @@ const createLocalDeployments = () => {
 
         const contractName = deploymentFile.split('.json')[0]
         if (REPLACED_BY_V2.has(contractName)) {
-          continue;
+          continue
         }
         const contractAddress = json.address
         deployments.set(contractName, contractAddress)

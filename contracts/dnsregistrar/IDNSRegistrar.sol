@@ -98,7 +98,7 @@ interface IDNSRegistrar {
     ) external view returns (uint32 inception, bytes28 recordHash);
 
     /// @notice Get the latest inception time of a claim.
-    /// @dev Corresponds to the TXT record of "_ens.{name}".  The inception time from 
+    /// @dev Corresponds to the TXT record of "_ens.{name}".  The inception time from
     /// `getInception("_ens.{name}", 16)` is equivalent to `inceptions(namehash(name))`.
     function inceptions(bytes32 node) external view returns (uint32);
 }

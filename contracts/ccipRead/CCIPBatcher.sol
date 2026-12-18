@@ -117,7 +117,9 @@ abstract contract CCIPBatcher is CCIPReader {
                 EIP3668.Params memory p = decodeOffchainLookup(lu.data);
                 if (lu.target != p.sender) {
                     lu.flags |= FLAG_DONE | FLAG_CALL_ERROR;
-                    lu.data = abi.encodeWithSelector(InvalidOffchainLookup.selector);
+                    lu.data = abi.encodeWithSelector(
+                        InvalidOffchainLookup.selector
+                    );
                 } else {
                     requests[count++] = IBatchGateway.Request(
                         p.sender,

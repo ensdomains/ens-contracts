@@ -71,5 +71,4 @@ describe('RootSecurityController', () => {
       ).toBeRevertedWithString('Ownable: caller is not the owner')
     })
   })
-
 })

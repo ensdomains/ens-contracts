@@ -15,7 +15,9 @@ library DNSClaimChecker {
 
     /// @dev Compute hash of every record's `dnstype` and `rrdata`.
     ///      Does not include `name` and `class` (assumed valid) and `ttl` (ignored).
-    function computeRecordHash(bytes memory data) internal pure returns (bytes32 hash) {
+    function computeRecordHash(
+        bytes memory data
+    ) internal pure returns (bytes32 hash) {
         for (
             RRUtils.RRIterator memory iter = data.iterateRRs(0);
             !iter.done();

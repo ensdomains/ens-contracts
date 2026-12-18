@@ -37,7 +37,7 @@ for (const name of readdirSync(deploymentDir)) {
     solcInputHash?: string
     buildInfoId?: string
   }
-  if (!deploy.contractName) continue;
+  if (!deploy.contractName) continue
   if (deploy.solcInputHash) continue
   if (deploy.buildInfoId) continue
   if (values.unknown) {
