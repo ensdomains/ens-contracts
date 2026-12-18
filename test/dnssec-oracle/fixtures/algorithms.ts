@@ -112,4 +112,22 @@ export const algorithms = [
       '0xb6c6f8c278d15039c1d41522fade933135d38635671be782916aa3bef8e1cd02f5774611a0e7b409bc6b54361dd310edb2e25169e530d5ea7de0fcc45b3af48866206415a6ff3a6afbd7ceb9a8182517c3a9f45e281cccc1e38b0e235af223f983dbcc869bafe8e3e5be95f09bd49af595c86cd9753011a4d1fb613e0c5d0cbc',
     ],
   ],
+  [
+    'Ed25519Algorithm',
+    // RFC 8080 section 6.1, first example. The RFC prints the RRSIG as "MX 3 3600 ...", dropping
+    // the algorithm field; the signature is over algorithm 15 with the labels field 3. More
+    // vectors, including RFC 8032 section 7.1, are in ed25519.ts.
+    [
+      // example.com. 3600 IN DNSKEY 257 3 15 (
+      //         l02Woi0iS8Aa25FQkUd9RMzZHJpBoRQwAQEX1SxZJA4= )
+      '0x0101030f974d96a22d224bc01adb915091477d44ccd91c9a41a11430010117d52c59240e',
+      // example.com. 3600 IN MX 10 mail.example.com.
+      '0x000f0f0300000e1055d4fc6055b94ce00e1d076578616d706c6503636f6d00076578616d706c6503636f6d00000f000100000e100014000a046d61696c076578616d706c6503636f6d00',
+      // example.com. 3600 IN RRSIG MX 15 3 3600 (
+      //         1440021600 1438207200 3613 example.com.
+      //         Edk+IB9KNNWg0HAjm7FazXyrd5m3Rk8zNZbvNpAcM+eysqcUOMIjWoevFkj
+      //         H5GaMWeG96GUVZu6ECKOQmemHDg== )
+      '0x11d93e201f4a34d5a0d070239bb15acd7cab7799b7464f333596ef36901c33e7b2b2a71438c2235a87af1648c7e4668c59e1bde8651566ee8408a39099e9870e',
+    ],
+  ],
 ] as const

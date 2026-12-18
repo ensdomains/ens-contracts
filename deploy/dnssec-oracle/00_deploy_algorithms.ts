@@ -28,6 +28,12 @@ export default deployScript(
       args: [],
     })
 
+    await deploy('Ed25519Algorithm', {
+      account: deployer,
+      artifact: artifacts.Ed25519Algorithm,
+      args: [],
+    })
+
     if (network.tags?.test) {
       await deploy('DummyAlgorithm', {
         account: deployer,
@@ -45,6 +51,7 @@ export default deployScript(
       'RSASHA256Algorithm',
       'RSASHA512Algorithm',
       'P256SHA256Algorithm',
+      'Ed25519Algorithm',
       'DummyAlgorithm',
     ],
     dependencies: [],
