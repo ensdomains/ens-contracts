@@ -43,8 +43,24 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
-      - name: Run tests
+      - name: Build package
         run: bun run build
+
+      - name: Check package imports
+        run: |
+          archive=$(npm pack --ignore-scripts --silent --pack-destination "$RUNNER_TEMP")
+          cd "$RUNNER_TEMP"
+          mkdir -p node_modules/@ensdomains/ens-contracts
+          tar -xzf "$archive" --strip-components=1 -C node_modules/@ensdomains/ens-contracts
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import { createRequire } from 'node:module'
+          import { ENSRegistry } from '@ensdomains/ens-contracts'
+
+          const require = createRequire(import.meta.url)
+          assert.equal(require('@ensdomains/ens-contracts').ENSRegistry, ENSRegistry)
+          assert.ok(ENSRegistry.includes('function owner(bytes32) view returns (address)'))
+          JS
 
   test:
     runs-on: ubuntu-latest

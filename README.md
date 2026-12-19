@@ -6,11 +6,11 @@ For documentation of the ENS system, see [docs.ens.domains](https://docs.ens.dom
 
 ## npm package
 
-This repo doubles as an npm package with the compiled JSON contracts
+The npm package exports human-readable ABI arrays for the compiled contracts.
 
 ```js
 import {
-  BaseRegistrar,
+  IBaseRegistrar,
   BaseRegistrarImplementation,
   BulkRenewal,
   ENS,
@@ -19,7 +19,7 @@ import {
   ETHRegistrarController,
   FIFSRegistrar,
   LinearPremiumPriceOracle,
-  PriceOracle,
+  IPriceOracle,
   PublicResolver,
   Resolver,
   ReverseRegistrar,
@@ -35,15 +35,15 @@ import {
 import '@ensdomains/ens-contracts/contracts/registry/ENS.sol';
 import '@ensdomains/ens-contracts/contracts/registry/ENSRegistry.sol';
 import '@ensdomains/ens-contracts/contracts/registry/ENSRegistryWithFallback.sol';
-import '@ensdomains/ens-contracts/contracts/registry/ReverseRegistrar.sol';
+import '@ensdomains/ens-contracts/contracts/reverseRegistrar/ReverseRegistrar.sol';
 import '@ensdomains/ens-contracts/contracts/registry/TestRegistrar.sol';
 // EthRegistrar
-import '@ensdomains/ens-contracts/contracts/ethregistrar/BaseRegistrar.sol';
+import '@ensdomains/ens-contracts/contracts/ethregistrar/IBaseRegistrar.sol';
 import '@ensdomains/ens-contracts/contracts/ethregistrar/BaseRegistrarImplementation.sol';
 import '@ensdomains/ens-contracts/contracts/ethregistrar/BulkRenewal.sol';
 import '@ensdomains/ens-contracts/contracts/ethregistrar/ETHRegistrarController.sol';
 import '@ensdomains/ens-contracts/contracts/ethregistrar/LinearPremiumPriceOracle.sol';
-import '@ensdomains/ens-contracts/contracts/ethregistrar/PriceOracle.sol';
+import '@ensdomains/ens-contracts/contracts/ethregistrar/IPriceOracle.sol';
 import '@ensdomains/ens-contracts/contracts/ethregistrar/StablePriceOracle.sol';
 // Resolvers
 import '@ensdomains/ens-contracts/contracts/resolvers/PublicResolver.sol';
@@ -135,7 +135,7 @@ PublicResolver includes the following profiles that implements different EIPs.
 - ABIResolver = EIP 205 - ABI support (`ABI()`).
 - AddrResolver = EIP 137 - Contract address interface. EIP 2304 - Multicoin support (`addr()`).
 - ContentHashResolver = EIP 1577 - Content hash support (`contenthash()`).
-- DataResolver =  ENSIP-24 - Arbitrary Data Resolution (`data()`).
+- DataResolver = ENSIP-24 - Arbitrary Data Resolution (`data()`).
 - InterfaceResolver = EIP 165 - Interface Detection (`supportsInterface()`).
 - NameResolver = EIP 181 - Reverse resolution (`name()`).
 - PubkeyResolver = EIP 619 - SECP256k1 public keys (`pubkey()`).
