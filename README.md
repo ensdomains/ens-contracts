@@ -2,6 +2,9 @@
 
 [![Build Status](https://travis-ci.org/ensdomains/ens-contracts.svg?branch=master)](https://travis-ci.org/ensdomains/ens-contracts)
 
+> [!WARNING]
+> **This repository contains ENS v1 contracts.** Active development has moved to ENS v2 at [ensdomains/contracts-v2](https://github.com/ensdomains/contracts-v2/). This repo is in maintenance mode: only critical fixes for deployed v1 contracts are accepted here.
+
 For documentation of the ENS system, see [docs.ens.domains](https://docs.ens.domains/).
 
 ## npm package
