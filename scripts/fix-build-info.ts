@@ -1,19 +1,25 @@
-import { COPYFILE_EXCL } from 'node:constants'
 import {
   copyFileSync,
   existsSync,
+  linkSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { artifacts } from 'hardhat'
 
 // to deploy:
 // 1.) `bun run compile`
 // 2.) `bun hardhat deploy --network <network> ...`
-// 3.) `bun run script/fix-build-info.ts --network <network>`
+// 3.) `bun run scripts/fix-build-info.ts --network <network>`
 
 const { values } = parseArgs({
   options: {
@@ -22,6 +28,16 @@ const { values } = parseArgs({
     dryrun: { type: 'boolean' },
   },
 })
+
+// Stage on the destination filesystem so publication never exposes a partial file.
+function withStagedFile(dir: URL, publish: (staged: string) => void) {
+  const staging = mkdtempSync(join(fileURLToPath(dir), '.copy-'))
+  try {
+    publish(join(staging, 'data.json'))
+  } finally {
+    rmSync(staging, { recursive: true, force: true })
+  }
+}
 
 const rootDir = new URL('../', import.meta.url)
 const deploymentDir = new URL(`./deployments/${values.network}/`, rootDir)
@@ -37,7 +53,7 @@ for (const name of readdirSync(deploymentDir)) {
     solcInputHash?: string
     buildInfoId?: string
   }
-  if (!deploy.contractName) continue;
+  if (!deploy.contractName) continue
   if (deploy.solcInputHash) continue
   if (deploy.buildInfoId) continue
   if (values.unknown) {
@@ -55,13 +71,18 @@ for (const name of readdirSync(deploymentDir)) {
     if (!existsSync(buildFile)) {
       throw new Error(`expected build info file: ${buildFile}`)
     }
-    if (!values.dryrun) {
+    const destination = new URL(buildName, buildInfoDstDir)
+    // Contracts compiled together share one build info file.
+    if (existsSync(destination)) {
+      if (!readFileSync(destination).equals(readFileSync(buildFile))) {
+        throw new Error(`Conflicting build info: ${destination}`)
+      }
+    } else if (!values.dryrun) {
       mkdirSync(buildInfoDstDir, { recursive: true })
-      copyFileSync(
-        buildFile,
-        new URL(buildName, buildInfoDstDir),
-        COPYFILE_EXCL,
-      )
+      withStagedFile(buildInfoDstDir, (staged) => {
+        copyFileSync(buildFile, staged)
+        linkSync(staged, destination)
+      })
     }
     deploy.buildInfoId = buildInfoId
     console.log(`Found Build Info: ${name} => ${buildInfoId}`)
@@ -71,5 +92,10 @@ for (const name of readdirSync(deploymentDir)) {
     throw new Error(`unknown indent: ${name}`)
   }
   if (values.dryrun) continue
-  writeFileSync(file, JSON.stringify(deploy, undefined, indent))
+  withStagedFile(deploymentDir, (staged) => {
+    writeFileSync(staged, JSON.stringify(deploy, undefined, indent), {
+      mode: statSync(file).mode,
+    })
+    renameSync(staged, file)
+  })
 }
