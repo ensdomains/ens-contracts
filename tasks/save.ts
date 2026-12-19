@@ -59,11 +59,18 @@ const taskSave: NewTaskActionFunction<SaveArgs> = async (
     ).stdout.trim(),
   }
 
-  await fs.mkdir(archivePath)
-  await fs.writeFile(
-    `${archivePath}/${archiveName}.json`,
-    JSON.stringify(newArtifact, null, 2),
-  )
+  // The scanner skips existing archives. Publish the directory only after the write succeeds.
+  const staging = await fs.mkdtemp(`${archivedDeploymentPath}/.save-`)
+  try {
+    await fs.writeFile(
+      `${staging}/${archiveName}.json`,
+      JSON.stringify(newArtifact, null, 2),
+    )
+    await fs.rename(staging, archivePath)
+  } catch (error) {
+    await fs.rm(staging, { recursive: true, force: true })
+    throw error
+  }
   console.log("Archived contract to '" + archivePath + "'")
 }
 
