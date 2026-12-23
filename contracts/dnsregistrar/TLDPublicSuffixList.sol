@@ -10,7 +10,11 @@ contract TLDPublicSuffixList is PublicSuffixList {
     function isPublicSuffix(
         bytes calldata name
     ) external view override returns (bool) {
+        if (name.length < 3) return false;
         uint256 labellen = name.readUint8(0);
-        return labellen > 0 && name.readUint8(labellen + 1) == 0;
+        return
+            labellen > 0 &&
+            name.length == labellen + 2 &&
+            name.readUint8(labellen + 1) == 0;
     }
 }
