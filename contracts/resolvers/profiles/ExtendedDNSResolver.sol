@@ -117,9 +117,17 @@ contract ExtendedDNSResolver is IExtendedDNSResolver, IERC165 {
             );
         }
         if (value.length == 0) {
-            return value;
+            return abi.encode(bytes(""));
         }
-        (address record, bool valid) = value.hexToAddress(2, value.length);
+        if (
+            value.length < 4 ||
+            (value.length & 1) != 0 ||
+            value[0] != "0" ||
+            (value[1] != "x" && value[1] != "X")
+        ) {
+            revert InvalidAddressFormat(value);
+        }
+        (bytes memory record, bool valid) = value.hexToBytes(2, value.length);
         if (!valid) revert InvalidAddressFormat(value);
         return abi.encode(record);
     }
@@ -201,7 +209,7 @@ contract ExtendedDNSResolver is IExtendedDNSResolver, IERC165 {
                     if (data[i] == "]") {
                         state = STATE_IGNORED_VALUE;
                         i += 1;
-                        if (data[i] == "=") {
+                        if (i < len && data[i] == "=") {
                             i += 1;
                         }
                         break;
@@ -259,7 +267,7 @@ contract ExtendedDNSResolver is IExtendedDNSResolver, IERC165 {
                             escaped = true;
                         } else if (data[i] == "'") {
                             i += 1;
-                            while (data[i] == " ") {
+                            while (i < len && data[i] == " ") {
                                 i += 1;
                             }
                             state = STATE_START;
@@ -271,7 +279,7 @@ contract ExtendedDNSResolver is IExtendedDNSResolver, IERC165 {
                 assert(state == STATE_IGNORED_UNQUOTED_VALUE);
                 for (; i < len; i++) {
                     if (data[i] == " ") {
-                        while (data[i] == " ") {
+                        while (i < len && data[i] == " ") {
                             i += 1;
                         }
                         state = STATE_START;

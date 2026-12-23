@@ -269,6 +269,11 @@ library RRUtils {
         bytes memory self,
         bytes memory other
     ) internal pure returns (int256) {
+        require(
+            nameLength(self, 0) == self.length &&
+                nameLength(other, 0) == other.length,
+            "Trailing bytes after DNS root label"
+        );
         if (self.equals(other)) {
             return 0;
         }

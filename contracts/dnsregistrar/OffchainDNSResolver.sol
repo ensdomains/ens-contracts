@@ -62,20 +62,17 @@ contract OffchainDNSResolver is IExtendedResolver, ERC165 {
         );
 
         if (selector != bytes4(0)) {
-            (bytes memory targetData, address targetResolver) = abi.decode(
-                query,
-                (bytes, address)
-            );
+            (
+                bytes memory originalQuery,
+                bytes memory targetExtraData,
+                address targetResolver
+            ) = abi.decode(query, (bytes, bytes, address));
             return
                 callWithOffchainLookupPropagation(
                     targetResolver,
                     name,
-                    query,
-                    abi.encodeWithSelector(
-                        selector,
-                        response,
-                        abi.encode(targetData, address(this))
-                    )
+                    originalQuery,
+                    abi.encodeWithSelector(selector, response, targetExtraData)
                 );
         }
 
@@ -275,7 +272,7 @@ contract OffchainDNSResolver is IExtendedResolver, ERC165 {
                     4,
                     size - 4
                 );
-                handleOffchainLookupError(revertData, target, name);
+                handleOffchainLookupError(revertData, target, name, innerdata);
             }
         }
         LowLevelCallUtils.propagateRevert();
@@ -300,7 +297,8 @@ contract OffchainDNSResolver is IExtendedResolver, ERC165 {
     function handleOffchainLookupError(
         bytes memory returnData,
         address target,
-        bytes memory name
+        bytes memory name,
+        bytes memory originalQuery
     ) internal view {
         (
             address sender,
@@ -319,7 +317,11 @@ contract OffchainDNSResolver is IExtendedResolver, ERC165 {
             urls,
             callData,
             OffchainDNSResolver.resolveCallback.selector,
-            abi.encode(name, extraData, innerCallbackFunction)
+            abi.encode(
+                name,
+                abi.encode(originalQuery, extraData, target),
+                innerCallbackFunction
+            )
         );
     }
 }
