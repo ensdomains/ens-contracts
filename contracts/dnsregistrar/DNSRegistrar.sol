@@ -28,6 +28,11 @@ contract DNSRegistrar is ERC165, IDNSRegistrar {
     /// @dev Precomputed labelhash of "_ens".
     bytes32 constant LABELHASH_PREFIX = keccak256("_ens");
 
+    /// @dev Maximum age of a signature. The oracle accepts any inception less than
+    ///      2^31 seconds old. If a first claim stored one near that limit, later
+    ///      inceptions would compare as older and valid proofs would be stale.
+    uint32 constant MAX_SIGNATURE_AGE = 7300 days;
+
     ENS public immutable ens;
     DNSSEC public immutable oracle;
     PublicSuffixList public suffixes;
@@ -166,6 +171,18 @@ contract DNSRegistrar is ERC165, IDNSRegistrar {
         RRUtils.SignedSet memory ss;
         for (uint256 i; i < sss.length; ++i) {
             ss = sss[i];
+            unchecked {
+                // the oracle checked that inception is not in the future
+                if (
+                    uint32(block.timestamp) - ss.inception > MAX_SIGNATURE_AGE
+                ) {
+                    revert SignatureTooOld(
+                        ss.name,
+                        ss.typeCovered,
+                        ss.inception
+                    );
+                }
+            }
             (bytes32 node, uint256 lastHash) = _inceptionForType(
                 ss.name,
                 ss.typeCovered
