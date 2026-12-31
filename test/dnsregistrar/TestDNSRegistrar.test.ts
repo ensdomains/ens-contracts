@@ -515,6 +515,106 @@ describe('DNSRegistrar', () => {
       ])
   })
 
+  // The oracle accepts any inception less than 2^31 seconds old. If a first claim
+  // could store one near that limit, every later inception would compare as older
+  // and the next owner of the DNS name could not claim it.
+  for (const type of ['DNSKEY', 'TXT'] as const) {
+    it(`rejects a first claim with a very old ${type} inception`, async () => {
+      const { dnsRegistrar, ensRegistry } = await loadFixture()
+      const name = 'foo.test'
+      const now = await connection.networkHelpers.time.latest()
+      const recent = now - 60
+      const expiration = now + 7 * 86400
+      const veryOld = (now - 2 ** 31 + 3600) >>> 0 // uint32
+
+      const oldProof = [
+        hexEncodeSignedSet(
+          rootRRSet({
+            inception: type === 'DNSKEY' ? veryOld : recent,
+            expiration,
+          }),
+        ),
+        hexEncodeSignedSet(
+          claimRRSet({
+            name,
+            address: accounts[0].address,
+            inception: type === 'TXT' ? veryOld : recent,
+            expiration,
+          }),
+        ),
+      ]
+      const { event } = oldProof[type === 'DNSKEY' ? 0 : 1]
+      await expect(
+        dnsRegistrar.write.proveAndClaim([dnsEncodeName(name), oldProof]),
+      )
+        .toBeRevertedWithCustomError('SignatureTooOld')
+        .withArgs([event.name, event.typeCovered, veryOld])
+
+      // the next owner can claim
+      await connection.networkHelpers.time.increase(86400)
+      const proof = [
+        hexEncodeSignedSet(
+          rootRRSet({
+            inception: recent + 86400,
+            expiration,
+            dummyKeySize: 2, // different
+          }),
+        ),
+        hexEncodeSignedSet(
+          claimRRSet({
+            name,
+            address: accounts[1].address,
+            inception: recent + 86400,
+            expiration,
+          }),
+        ),
+      ]
+      await dnsRegistrar.write.proveAndClaim([dnsEncodeName(name), proof])
+      await expect(
+        ensRegistry.read.owner([namehash(name)]),
+      ).resolves.toEqualAddress(accounts[1].address)
+    })
+  }
+
+  it('accepts signatures up to the maximum age', async () => {
+    const { dnsRegistrar, ensRegistry } = await loadFixture()
+    const { time } = connection.networkHelpers
+    const name = 'foo.test'
+    const maxAge = 7300 * 86400
+    const now = (await time.latest()) + 60
+    const expiration = now + 86400
+    const root = hexEncodeSignedSet(
+      rootRRSet({ inception: now - 60, expiration }),
+    )
+    const claim = (inception: number) =>
+      hexEncodeSignedSet(
+        claimRRSet({
+          name,
+          address: accounts[0].address,
+          inception,
+          expiration,
+        }),
+      )
+
+    await time.setNextBlockTimestamp(now)
+    await expect(
+      dnsRegistrar.write.proveAndClaim([
+        dnsEncodeName(name),
+        [root, claim(now - maxAge - 1)],
+      ]),
+    ).toBeRevertedWithCustomError('SignatureTooOld')
+
+    const later = (await time.latest()) + 60
+    await time.setNextBlockTimestamp(later)
+    await dnsRegistrar.write.proveAndClaim([
+      dnsEncodeName(name),
+      [root, claim(later - maxAge)],
+    ])
+    await expect(
+      ensRegistry.read.owner([namehash(name)]),
+    ).resolves.toEqualAddress(accounts[0].address)
+  })
+
   it('does not allow updates with stale records', async () => {
     const { dnsRegistrar, dnssec } = await loadFixture()
 

@@ -62,6 +62,10 @@ interface IDNSRegistrar {
         bytes28 recordHash
     );
 
+    /// @notice Signature for `name` was made too long ago.
+    /// @dev Error selector: `0xf526180c`
+    error SignatureTooOld(bytes name, uint16 typeCovered, uint32 inception);
+
     ////////////////////////////////////////////////////////////////////////
     // Functions
     ////////////////////////////////////////////////////////////////////////
