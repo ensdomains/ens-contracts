@@ -615,6 +615,63 @@ describe('DNSRegistrar', () => {
     ).resolves.toEqualAddress(accounts[0].address)
   })
 
+  // Once a stored inception is 2^31 seconds old, every new inception compares as
+  // older. It is also older than any signature that can still be accepted.
+  for (const fallback of [false, true]) {
+    it(`accepts new proofs once the ${
+      fallback ? "previous registrar's" : 'stored'
+    } inception is 2^31 seconds old`, async () => {
+      const { dnsRegistrar, dnssec, ensRegistry, root, suffixes } =
+        await loadFixture()
+      const { time } = connection.networkHelpers
+      const name = 'foo.test'
+      const claim = async (
+        registrar: typeof dnsRegistrar,
+        address: Address,
+        inception: number,
+      ) => {
+        const expiration = (await time.latest()) + 86400
+        return registrar.write.proveAndClaim([
+          dnsEncodeName(name),
+          [
+            hexEncodeSignedSet(rootRRSet({ inception, expiration })),
+            hexEncodeSignedSet(
+              claimRRSet({ name, address, inception, expiration }),
+            ),
+          ],
+        ])
+      }
+
+      const oldInception = (await time.latest()) - 7299 * 86400
+      await claim(dnsRegistrar, accounts[0].address, oldInception)
+
+      let registrar = dnsRegistrar
+      if (fallback) {
+        registrar = await connection.viem.deployContract('DNSRegistrar', [
+          [dnsRegistrar.address],
+          zeroAddress,
+          dnssec.address,
+          suffixes.address,
+          ensRegistry.address,
+        ])
+        await root.write.setController([registrar.address, true])
+      }
+      await expect(
+        registrar.read.inceptions([namehash(name)]),
+      ).resolves.toStrictEqual(oldInception)
+
+      const inception = oldInception + 2 ** 31 + 86400
+      await time.increaseTo(inception + 60)
+      await claim(registrar, accounts[1].address, inception)
+      await expect(
+        ensRegistry.read.owner([namehash(name)]),
+      ).resolves.toEqualAddress(accounts[1].address)
+      await expect(
+        registrar.read.inceptions([namehash(name)]),
+      ).resolves.toStrictEqual(inception)
+    })
+  }
+
   it('does not allow updates with stale records', async () => {
     const { dnsRegistrar, dnssec } = await loadFixture()
 

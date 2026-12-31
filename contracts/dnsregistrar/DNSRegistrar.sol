@@ -194,8 +194,15 @@ contract DNSRegistrar is ERC165, IDNSRegistrar {
             // An empty slot is unset, not an inception of 0: with serial number
             // arithmetic, 0 is newer than any inception past 2^31 (2038-01-19).
             // A previous registrar's inception has no hash and is compared.
+            // An inception older than the maximum age is older than any accepted
+            // signature, but would compare as newer once 2^31 seconds old.
+            uint32 lastAge;
+            unchecked {
+                lastAge = uint32(block.timestamp) - lastInception;
+            }
             if (
                 lastHash != 0 &&
+                lastAge <= MAX_SIGNATURE_AGE &&
                 RRUtils.serialNumberGte(lastInception, ss.inception)
             ) {
                 // inception is same or older
