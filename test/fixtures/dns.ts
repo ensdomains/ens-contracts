@@ -128,10 +128,12 @@ export const claimRRSet = ({
   name,
   address,
   inception = INCEPTION,
+  expiration = EXPIRATION,
 }: {
   name: string
   address: Address
   inception?: number
+  expiration?: number
 }): RRSet => ({
   sig: {
     name: 'test',
@@ -144,7 +146,7 @@ export const claimRRSet = ({
       algorithm: 253,
       labels: name.split('.').length + 1,
       originalTTL: 3600,
-      expiration: EXPIRATION,
+      expiration,
       inception,
       keyTag: 1278,
       signersName: '.',

@@ -28,6 +28,11 @@ contract DNSRegistrar is ERC165, IDNSRegistrar {
     /// @dev Precomputed labelhash of "_ens".
     bytes32 constant LABELHASH_PREFIX = keccak256("_ens");
 
+    /// @dev Maximum age of a signature. The oracle accepts any inception less than
+    ///      2^31 seconds old. If a first claim stored one near that limit, later
+    ///      inceptions would compare as older and valid proofs would be stale.
+    uint32 constant MAX_SIGNATURE_AGE = 7300 days;
+
     ENS public immutable ens;
     DNSSEC public immutable oracle;
     PublicSuffixList public suffixes;
@@ -166,6 +171,18 @@ contract DNSRegistrar is ERC165, IDNSRegistrar {
         RRUtils.SignedSet memory ss;
         for (uint256 i; i < sss.length; ++i) {
             ss = sss[i];
+            unchecked {
+                // the oracle checked that inception is not in the future
+                if (
+                    uint32(block.timestamp) - ss.inception > MAX_SIGNATURE_AGE
+                ) {
+                    revert SignatureTooOld(
+                        ss.name,
+                        ss.typeCovered,
+                        ss.inception
+                    );
+                }
+            }
             (bytes32 node, uint256 lastHash) = _inceptionForType(
                 ss.name,
                 ss.typeCovered
@@ -174,10 +191,29 @@ contract DNSRegistrar is ERC165, IDNSRegistrar {
             uint256 hash = uint256(
                 bytes32(bytes28(DNSClaimChecker.computeRecordHash(ss.data)))
             ) | ss.inception; // clear lower 4 bytes and replace with inception
-            if (RRUtils.serialNumberGte(lastInception, ss.inception)) {
+            // An empty slot is unset, not an inception of 0: with serial number
+            // arithmetic, 0 is newer than any inception past 2^31 (2038-01-19).
+            // A previous registrar's inception has no hash and is compared.
+            // An inception older than the maximum age is older than any accepted
+            // signature, but would compare as newer once 2^31 seconds old.
+            uint32 lastAge;
+            unchecked {
+                lastAge = uint32(block.timestamp) - lastInception;
+            }
+            if (
+                lastHash != 0 &&
+                lastAge <= MAX_SIGNATURE_AGE &&
+                RRUtils.serialNumberGte(lastInception, ss.inception)
+            ) {
                 // inception is same or older
-                if (((lastHash ^ hash) >> 32) == 0) {
-                    continue; // record unchanged, skip update
+                if (
+                    lastInception == ss.inception ||
+                    ((lastHash ^ hash) >> 32) == 0
+                ) {
+                    // A zone may sign different sets with one inception (eg. a
+                    // key change inside a fixed signing slot), and the oracle
+                    // accepts all of them until they expire, so none is stale.
+                    continue; // same inception or record unchanged, skip update
                 }
                 revert StaleProof(
                     ss.name,
